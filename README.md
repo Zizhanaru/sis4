@@ -10,7 +10,7 @@ Load test of a small local HTTP server with Locust. The report is in [REPORT.md]
 |---|---|
 | `target.py` | The system under test: 5 workers, fast `/items` endpoints (50 ms) and a slow `/search` (200 ms) sharing one pool |
 | `locustfile.py` | Workload model: 60% list, 30% detail, 10% search, think time 0.5–1.5 s |
-| `run_tests.py` | Runs the test headless at 20, 50, 80, 120, 200 users, 90 s each, saves CSVs |
+| `run_tests.py` | Runs the test headless at 20, 50, 60, 80, 120, 200 users, 90 s each, saves CSVs |
 | `summarize.py` | Builds the results table from the CSVs (percentiles taken per run, never averaged) |
 | `results/` | Raw Locust CSVs and `environment.txt` from my run |
 
@@ -27,7 +27,7 @@ Terminal 1 — start the target:
 python target.py
 ```
 
-Terminal 2 — run all load levels (about 8 minutes) and build the table:
+Terminal 2 — run all load levels (about 10 minutes) and build the table:
 
 ```bash
 python run_tests.py

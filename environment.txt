@@ -1,0 +1,13 @@
+date: 2026-12-06T21:48:15
+os: macOS-26.6.2-arm64-arm-64bit-Mach-O
+cpu: Apple M5 (arm64), logical cores: 10
+machine: MacBook Air 15-inch, M5
+python: 3.14.6
+locust: 2.48.0
+target: http://127.0.0.1:8000 (same machine as load generator)
+target config: WORKERS=5 FAST_SECONDS=0.05 SLOW_SECONDS=0.20
+levels: [20, 50, 80, 120, 200] users, spawn rate 20/s, 90s each (main run, 21:48-21:56)
+extra level: 60 users, spawn rate 20/s, 90s (separate run, 21:58-22:00, same machine and target config;
+  added because the requirement is stated for 60 users; edited into this file by hand)
+data: no database; responses are ~40-byte JSON
+RAM: 16 GB

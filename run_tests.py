@@ -15,7 +15,7 @@ import sys
 from datetime import datetime
 
 HOST = "http://127.0.0.1:8000"
-LEVELS = [20, 50, 80, 120, 200]   # users
+LEVELS = [20, 50, 60, 80, 120, 200]   # users
 SPAWN_RATE = 20                   # users per second
 RUN_TIME = "90s"                  # per level
 OUT = "results"

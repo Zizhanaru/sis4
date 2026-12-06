@@ -1,10 +1,9 @@
 # SIS 4 — Performance test report
 
-Author: _<Zhanaru Manap>_ · Software Testing and Debugging · KBTU 2026
+Author: Zhanaru Manap · Software Testing and Debugging · KBTU 2026
 
-> Fields marked **TODO** are filled in after the run, from `python summarize.py`.
-> The prediction section was written and committed **before** the first run
-> (see commit history).
+> Sections 1–4 (including the prediction) were written and pushed **before** the first
+> run - see the first commit. Sections 5–8 were added after the run.
 
 ---
 
@@ -92,66 +91,160 @@ than rejecting them.
 
 | | |
 |---|---|
-| Machine | **TODO** (CPU, cores, RAM — from `results/environment.txt`) |
-| OS | **TODO** |
-| Python / Locust | **TODO** |
+| Machine | MacBook Air 15-inch, Apple M5 (arm64), 10 logical cores, 16 GB RAM |
+| OS | macOS 26.6.2 |
+| Python / Locust | Python 3.14.6 (conda base) / Locust 2.48.0 |
 | Target location | same machine as load generator, 127.0.0.1:8000 |
+| Target config | WORKERS=5, FAST_SECONDS=0.05, SLOW_SECONDS=0.20 |
 | Data | no database, ~40-byte JSON responses |
-| Load profile | 20, 50, 80, 120, 200 users; spawn rate 20/s; 90 s per level; separate run per level |
-| Other load on machine | **TODO** (e.g. "browser and IDE closed") |
+| Load profile | 20, 50, 80, 120, 200 users (main run, 21:48–21:56), plus 60 users (extra run, 21:58–22:00); spawn rate 20/s; 90 s per level; one separate Locust run per level |
+| Other load on machine | VS Code and a browser window open; no other heavy programs |
+| Date | 2026-12-06 |
+
+The 60-user level was added after the main run because the requirement is stated for 60
+users and the main run did not include that level. Same machine, same target process
+configuration, same command line apart from `--users 60`.
 
 ## 6. Results
 
-Paste the output of `python summarize.py`. Numbers below come from the Locust
-`Aggregated` row of each run; percentiles are not averaged across runs.
-Offered load = users / 1.065 s (what users try to send); throughput = what the server completed.
+From `python summarize.py`: the Locust `Aggregated` row of each run. Percentiles are not
+averaged across runs. Offered load = users / 1.065 s (what users try to send);
+throughput = what the server actually completed.
 
-| Users | Offered load (req/s) | Throughput (req/s) | p50 | p95 | p99 | Mean | Error rate |
-|---|---|---|---|---|---|---|---|
-| 20 | 19 | **TODO** | | | | | |
-| 50 | 47 | | | | | | |
-| 80 | 75 | | | | | | |
-| 120 | 113 | | | | | | |
-| 200 | 188 | | | | | | |
+| Users | Offered load (req/s) | Throughput (req/s) | p50 (ms) | p95 (ms) | p99 (ms) | Mean (ms) | Error rate | Requests |
+|---|---|---|---|---|---|---|---|---|
+| 20 | 19 | 18.8 | 57 | 210 | 210 | 74 | 0.00% | 1691 |
+| 50 | 47 | 45.9 | 57 | 210 | 240 | 79 | 0.00% | 4125 |
+| 60 | 56 | 54.9 | 59 | 210 | 260 | 87 | 0.00% | 4935 |
+| 80 | 75 | 68.4 | 140 | 320 | 390 | 151 | 0.00% | 6154 |
+| 120 | 113 | 70.7 | 660 | 870 | 960 | 651 | 0.00% | 6355 |
+| 200 | 188 | 72.1 | 1700 | 2000 | 2200 | 1630 | 0.00% | 6481 |
 
-p95 per endpoint (ms): **TODO** (second table from `summarize.py`)
+p95 per endpoint (ms):
 
-Note: the stats include the ramp-up seconds (spawn at 20 users/s), so the 200-user run
-has ~10 s of lighter load at the start. With 90 s per level this effect is small.
+| Endpoint | 20 users | 50 users | 60 users | 80 users | 120 users | 200 users |
+|---|---|---|---|---|---|---|
+| GET /items | 58 | 97 | 130 | 260 | 840 | 2000 |
+| GET /items/[id] | 58 | 100 | 130 | 270 | 840 | 1900 |
+| GET /search | 210 | 250 | 270 | 420 | 990 | 2100 |
+
+How to read these numbers:
+
+- **At low load the aggregated p95 is just the latency of `/search`.** `/search` is 10% of
+  requests, so the 95th percentile of the mix falls inside the `/search` requests
+  (210 ms), while the fast endpoints have p95 = 58 ms. The aggregated p95 hides how the
+  fast endpoints behave; the per-endpoint table shows it.
+- **p95 = p99 = 210 ms at 20 users** is partly an artefact: Locust rounds response times
+  between 100 and 1000 ms to 10 ms buckets (and above 1000 ms to 100 ms).
+- Stats include the ramp-up (at most 10 s at 20 users/s for the 200-user level), so the
+  overloaded levels contain a few seconds of lighter load at the start.
+- No errors at any level: this server queues requests instead of rejecting them, so
+  overload shows up only as latency.
+
+**Requirement check (60 users):** p95 210 ms < 300 ✅, p99 260 ms < 500 ✅,
+error rate 0% < 1% ✅, 90 s ✅ → **passes**. At 80 users it would fail (p95 320 ms).
 
 ## 7. Prediction vs. measurement
 
-**TODO — write after the run. Points to cover:**
+| | Predicted | Measured | Difference |
+|---|---|---|---|
+| Capacity (plateau throughput) | 77 req/s | ~72 req/s (70.7 at 120, 72.1 at 200) | ~6–7% lower |
+| Knee | ~82 users | between 60 and 80 users; ≈ 72 × 1.065 ≈ **77 users** | ~5 users earlier |
+| Mean response, 20 users | ~65 ms | 74 ms | +9 ms |
+| Mean response, 120 users | ~0.56 s | 0.65 s | +16% |
+| Mean response, 200 users | ~1.6 s | 1.63 s | +2% |
+| Requirement at 60 users | passes | passes | — |
+| Errors | none | none | — |
 
-- Measured plateau throughput vs. predicted 77 req/s: _X req/s, Y% lower_.
-- Knee: between _A_ and _B_ users (throughput stops following offered load) vs. predicted 82.
-- Why measured capacity is below theory (check which apply to your numbers):
-  - `time.sleep(0.05)` sleeps *at least* 50 ms; OS timer granularity adds to it
-    (on Windows this can be several ms).
-  - Each request also spends time outside the sleep but inside the semaphore:
-    JSON encoding, writing headers, sending the body — so real service time > 50 ms.
-  - Python GIL and thread scheduling: hundreds of server threads compete with each other.
-  - Locust runs on the same machine and the same CPU cores; at 200 users it uses
-    CPU that the target needs. (Check whether Locust printed a CPU usage warning.)
-  - Locust measures time from the client side, so its response times include the
-    client's own scheduling delays.
-- Where the prediction was wrong and why (being honest here is the graded part).
+**Where the knee is.** Throughput follows offered load up to 60 users (54.9 of 56 req/s,
+98%). At 80 users it falls behind (68.4 of 75 req/s, 91%) and the median jumps from
+59 to 140 ms. From 120 users on, throughput stays at ~71–72 req/s while offered load keeps
+growing, and response time grows instead. So the knee is between 60 and 80 users.
+
+**Why measured capacity is below 77 req/s.** If 5 workers complete 72 req/s, each request
+actually holds a worker for 5 / 72 ≈ 69 ms, not the 65 ms I assumed. The extra ~4–5 ms per
+request is work done *inside* the semaphore that my model ignored:
+
+- `time.sleep(0.05)` sleeps *at least* 50 ms; the OS wakes the thread a little late.
+- After the sleep, still holding the worker: building the JSON, sending the status line
+  and headers, writing the body.
+- Python threads share the GIL, and at 120–200 users there are hundreds of server
+  threads competing for it.
+
+**Why response times are higher than predicted even at low load** (74 ms vs 65 ms; fast
+endpoint median 57 ms vs 50 ms): Locust measures from the client side, so the time also
+includes work *outside* the semaphore - accepting the connection, parsing the HTTP request,
+thread scheduling, and Locust's own processing. Load generator and target run on the same
+10-core machine and compete for CPU.
+
+**Above the knee my model works well.** For a closed system, W = N / X − think time.
+With the *measured* X ≈ 72 req/s: 120 users → 120 / 70.7 − 1.0 ≈ 0.70 s (measured 0.65 s);
+200 users → 200 / 72.1 − 1.0 ≈ 1.77 s (measured 1.63 s). Most of my error came from the
+capacity estimate, not from the queueing model.
+
+**What I did not predict: the knee is not a sharp corner.** Queueing starts before
+saturation. At 60 users the server is only ~76% busy (54.9 / 72), but the p95 of the fast
+endpoints has already grown from 58 to 130 ms. Response time grows non-linearly as
+utilisation approaches 100%, so "the knee" in latency comes earlier than "the knee" in
+throughput.
+
+**`/search` at high load.** At 200 users all three endpoints have p95 ≈ 2 s: waiting in
+the queue (~1.5 s) completely hides the difference between 50 ms and 200 ms of work.
+A slow endpoint in a shared pool makes *everyone* wait.
 
 ## 8. Conclusion
 
-**TODO — one paragraph, e.g.:**
+The knee is at about **77 users / 72 req/s**, about 6% below my prediction of 82 users /
+77 req/s, because each request holds a worker ~4–5 ms longer than the sleep alone. The
+requirement (60 users, p95 < 300 ms, p99 < 500 ms, < 1% errors) **passes** with p95 210 ms,
+but the margin is small: the server is already ~76% busy at 60 users and the requirement
+fails at 80 users (p95 320 ms).
 
-The knee is at about _N_ users / _X_ req/s. The requirement (60 users, p95 < 300 ms)
-_passes / fails_. The limit is the 5-worker pool, and `/search` uses about 31% of worker
-time (0.1 × 200 / 65) while being only 10% of requests. If this were a real system, I would
-investigate next: (1) why `/search` is 4× slower and whether it can be cached or indexed;
-(2) giving `/search` its own pool so slow requests cannot starve fast ones; (3) adding a
-queue limit / timeout so that above the knee the server rejects fast instead of making
-every user wait seconds.
+The limit is the 5-worker pool, and `/search` takes about 31% of worker time
+(0.1 × 200 / 65) while being only 10% of requests. If this were a real system, I would
+investigate next:
+
+1. **Why `/search` is 4× slower** - profile it and check whether it can be cached or
+   indexed. Making it as fast as the others would raise capacity from ~72 to roughly 90 req/s (5 workers / ~55 ms).
+2. **Separate pools** - give `/search` its own workers so slow requests cannot make fast
+   ones wait (bulkhead).
+3. **Overload behaviour** - add a queue limit or timeout. Right now, above the knee the
+   server never fails, it just makes every user wait 1–2 s; fast rejection would be better
+   for users and easier to detect in monitoring.
+4. **Run the load generator on a separate machine** to remove its CPU use from the
+   measurement.
 
 ---
 
 ## Appendix — AI disclosure (Level 1)
 
-**TODO:** prompts used, raw AI output, what I changed and why. Every number in sections 6–8
-was checked by me against the CSV files.
+Tool: Claude (Anthropic), used in a chat on 2026-12-06.
+
+**Prompts used** (in this chat; the original wording is in the raw output):
+
+1. Uploaded the week 12 handout and asked: "explain what should i do step by step".
+2. "Write what I should do step by step" — the AI produced a checklist file.
+3. Uploaded this repository as a zip (`sis4.zip`) and asked it to "check" the work.
+4. Sent a screenshot of "About This Mac" and asked for help filling in the RAM,
+   `environment.txt` and this appendix.
+
+**What the AI produced:**
+
+- A step-by-step explanation and checklist of the lab and SIS 4, including the Little's Law
+  calculation for the *original* practice server (100 req/s, ~105 users). My own prediction
+  for my modified server (77 req/s, ~82 users) is in section 4.
+- A review of the zip. The AI re-ran `summarize.py` on my CSVs and got the same table as
+  section 6. It checked that section 4 is unchanged since the first commit, and pointed out:
+  results and report not committed; empty AI appendix; RAM missing; `environment.txt` not
+  listing the 60-user run; template brackets around my name.
+- Edited text for the RAM line, `results/environment.txt` and this appendix.
+
+**What I did and changed:**
+
+- Committed and pushed the results and the finished report.
+- Added the RAM value (16 GB) from About This Mac.
+- Corrected `environment.txt` by hand so it records the separate 60-user run.
+- Checked the numbers in sections 6–7 against the CSVs myself, without relying on the AI.
+
+
+**Raw output:** link to the shared chat: (https://claude.ai/share/04400fd5-380d-4fd4-b481-47dd50fc8ff9)
